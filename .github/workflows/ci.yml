@@ -1,0 +1,34 @@
+name: Build and smoke test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore AzureLearningApp.csproj
+      - name: Build
+        run: dotnet build AzureLearningApp.csproj --configuration Release --no-restore
+      - name: Publish
+        run: dotnet publish AzureLearningApp.csproj --configuration Release --no-build --output ./publish
+      - name: Smoke test published app
+        shell: bash
+        run: |
+          ASPNETCORE_URLS=http://127.0.0.1:5098 dotnet publish/AzureLearningApp.dll &
+          app_pid=$!
+          trap "kill $app_pid 2>/dev/null || true" EXIT
+          curl --retry 15 --retry-delay 2 --retry-connrefused --fail --silent --show-error http://127.0.0.1:5098/
