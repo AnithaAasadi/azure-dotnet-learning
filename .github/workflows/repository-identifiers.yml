@@ -1,0 +1,15 @@
+name: Repository identifiers
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  identifiers:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Display identity IDs
+        env:
+          OWNER_ID: ${{ github.repository_owner_id }}
+          REPOSITORY_ID: ${{ github.repository_id }}
+        run: echo "Owner ID $OWNER_ID, repository ID $REPOSITORY_ID"
