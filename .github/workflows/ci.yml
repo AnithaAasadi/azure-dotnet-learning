@@ -32,3 +32,38 @@ jobs:
           app_pid=$!
           trap "kill $app_pid 2>/dev/null || true" EXIT
           curl --retry 15 --retry-delay 2 --retry-connrefused --fail --silent --show-error http://127.0.0.1:5098/
+
+      - name: Save tested package
+        uses: actions/upload-artifact@v4
+        with:
+          name: webapp
+          path: ./publish
+          if-no-files-found: error
+
+  deploy_staging:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: webapp
+          path: ./publish
+      - name: Sign in to Azure using OIDC
+        uses: azure/login@v2
+        with:
+          client-id: 7a5c6a3f-f2f2-4c50-84e0-3209b747ff08
+          tenant-id: b93590dc-b730-4a2b-8feb-f81a065ae3b3
+          subscription-id: eb184aee-7304-40bf-b50b-2fa3b9d377a5
+      - name: Deploy tested package to staging
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: dotnet-learning-anitha-120126
+          slot-name: staging
+          package: ./publish
+      - name: Verify staging responds
+        run: curl --retry 12 --retry-delay 5 --retry-all-errors --fail --silent --show-error https://dotnet-learning-anitha--staging-fhhreehkh5d3dqez.westus3-01.azurewebsites.net/
